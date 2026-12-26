@@ -31,33 +31,60 @@ c.mode.CTRGladman=function(){var t=c.lib.BlockCipherMode.extend();function e(t){
 //# sourceMappingURL=/sm/3fe01f5f6fd6928289eb3c95475e7c3c9e21f721b904f9fb0117e9412dcd5233.map
 </script>
 <style>
-.acc{border:1px solid #ddd;border-radius:8px;padding:10px;margin:8px 0}
-.acc .hd{display:flex;justify-content:space-between;align-items:center;font-weight:bold}
-.acc .st{font-size:13px;color:#555;margin:4px 0}
-.acc button{padding:9px;font-size:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f6fb;color:#1e2630;padding-bottom:24px}
+header{background:linear-gradient(135deg,#1450c8,#2b7fff);color:#fff;padding:16px}
+header h1{margin:0;font-size:20px}
+header p{margin:6px 0 0;font-size:13px;opacity:.92;line-height:1.5}
+section,.card{background:#fff;margin:12px;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(20,40,90,.08)}
+section h2,.card h2{margin:0 0 10px;font-size:16px}
+input,select{width:100%;padding:12px;border:1px solid #d5dbe8;border-radius:10px;font-size:16px;margin:0 0 10px;background:#fff}
+label{font-size:14px;color:#5b6b82}
+.row{display:flex;gap:8px;align-items:flex-start}.row>*{flex:1;min-width:0}
+button{border:0;border-radius:10px;padding:12px 10px;font-size:15px;background:#1450c8;color:#fff;cursor:pointer;width:100%;margin:0 0 10px}
+button.blue{background:#1450c8;color:#fff}
+button.ghost,button.gray{background:#eef2fb;color:#1450c8}
+button.danger{background:#fdecec;color:#c81e1e}
+button:disabled{opacity:.45}
+.row button{margin:0 0 10px}
+#armBtn{background:#dc2626;padding:16px;font-size:18px;font-weight:700;border-radius:14px}
+.acc{border:1px solid #e3e8f2;border-radius:12px;padding:12px;margin:0 0 10px}
+.acc .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.acc .hd label{display:flex;align-items:center;gap:6px;font-size:14px}
+.acc .hd input[type=checkbox]{width:20px;height:20px;margin:0}
+.acc .st{font-size:13px;color:#5b6b82;margin:6px 0 10px;line-height:1.6;word-break:break-all}
+.acc button{padding:11px;font-size:15px}
+img.cap{height:46px;border:1px solid #d5dbe8;border-radius:10px;object-fit:contain;background:#fff;cursor:pointer}
+.cd{font-size:18px;font-weight:700;padding:6px 0 10px}
+#log{background:#0b1220;color:#4ade80;border-radius:12px;padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.7;height:260px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}
+.tip{font-size:13px;color:#5b6b82;line-height:1.7;margin:4px 0 0}
+.warn{color:#b45309}
 </style></head><body>
-<h1 style="font-size:20px">七级宇宙每日定时签到（多账号）</h1>
-<p>活动：2026-12-26至12-30全民签到，连续5天31次抽奖机会，抽奖2027-01-01 0点至01-04 12点，奖品《喜气洋洋》不少于7603份。</p>
+<header>
+<h1>七级宇宙每日定时签到</h1>
+<p>活动：2026-12-26至12-30全民签到，连续5天31次抽奖机会，抽奖2027-01-01 0点至01-04 12点，奖品《喜气洋洋》不少于7603份。多账号验证码登录，账号与 SPT 只存本机浏览器。</p>
+</header>
 
-<div class="card"><h2>第1步 账号（可多账号，验证码登录）</h2>
-<div class="row"><input id="newPhone" placeholder="手机号" inputmode="numeric">
-<button class="blue" onclick="addAccount()">添加账号</button></div>
-<div id="accList"></div></div>
+<section><h2>第1步 账号（可多账号，验证码登录）</h2>
+<input id="newPhone" placeholder="手机号" inputmode="numeric">
+<button class="blue" onclick="addAccount()">添加账号</button>
+<div id="accList"></div>
+<p class="tip">添加后逐个填图形验证码、发短信、验证码登录。</p></section>
 
-<div class="card"><h2>第2步 WxPusher 推送</h2>
+<section><h2>第2步 WxPusher 推送</h2>
 <input id="spt1" placeholder="SPT（微信1）"><input id="spt2" placeholder="SPT（微信2，可空）">
-<button class="blue" onclick="testPush()">测试推送</button></div>
+<button class="ghost" onclick="testPush()">测试推送</button></section>
 
-<div class="card"><h2>第3步 定时签到（全部账号）</h2>
+<section><h2>第3步 定时签到（全部账号）</h2>
 <label>签到时间</label><input id="signTime" type="time" step="1" value="00:00:00">
 <label>失败重试间隔（秒）</label><input id="retrySec" type="number" value="10">
 <div class="cd" id="countdown"></div>
 <button id="armBtn" onclick="arm()">武装定时签到</button>
-<button class="gray" onclick="disarm()">停止</button>
-<button class="blue" onclick="signNow()">立即签到一次（全部账号）</button>
-<p class="tip">武装后保持页面前台、别锁屏、关 VPN。每号签到成功或已签到停当天，次日到点自动再签（页面保持打开）。</p></div>
+<div class="row"><button class="danger" onclick="disarm()">停止</button>
+<button class="blue" onclick="signNow()">立即签到一次（全部账号）</button></div>
+<p class="tip warn">武装后保持页面前台、别锁屏、关 VPN。每号签到成功或已签到停当天，次日到点自动再签（页面保持打开）。</p></section>
 
-<div class="card"><h2>日志</h2><div id="log"></div></div>
+<section><h2>日志</h2><div id="log"></div></section>
 
 <script>
 var API="https://v5.7jft.com", VERSION="5.5.3", APPCODE="7jyz_api", AESKEY="ljda_dj@.dv?sjdf";
