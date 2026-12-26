@@ -31,61 +31,89 @@ c.mode.CTRGladman=function(){var t=c.lib.BlockCipherMode.extend();function e(t){
 //# sourceMappingURL=/sm/3fe01f5f6fd6928289eb3c95475e7c3c9e21f721b904f9fb0117e9412dcd5233.map
 </script>
 <style>
-body{font-family:-apple-system,sans-serif;margin:0;padding:12px;background:#f5f5f5;color:#222}
-.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:12px}
-h2{font-size:16px;margin:0 0 10px}
-input{width:100%;box-sizing:border-box;padding:10px;margin:4px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
-button{width:100%;padding:12px;margin:6px 0;border:0;border-radius:8px;background:#e63946;color:#fff;font-size:16px}
-button.gray{background:#888}button.blue{background:#3c83f9}
-.row{display:flex;gap:8px}.row>*{flex:1}
-#log{background:#111;color:#3f3;font-family:monospace;font-size:12px;padding:10px;border-radius:8px;height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
-.tip{color:#c00;font-size:13px}.cd{font-size:18px;font-weight:bold;text-align:center}
-img.cap{height:44px;border:1px solid #ccc;border-radius:8px}
+.acc{border:1px solid #ddd;border-radius:8px;padding:10px;margin:8px 0}
+.acc .hd{display:flex;justify-content:space-between;align-items:center;font-weight:bold}
+.acc .st{font-size:13px;color:#555;margin:4px 0}
+.acc button{padding:9px;font-size:14px}
 </style></head><body>
-<h1 style="font-size:20px">七级宇宙每日定时签到</h1>
+<h1 style="font-size:20px">七级宇宙每日定时签到（多账号）</h1>
 <p>活动：2026-12-26至12-30全民签到，连续5天31次抽奖机会，抽奖2027-01-01 0点至01-04 12点，奖品《喜气洋洋》不少于7603份。</p>
 
-<div class="card"><h2>第1步 账号（验证码登录）</h2>
-<input id="phone" placeholder="手机号" inputmode="numeric">
-<div class="row"><input id="imgcap" placeholder="图形验证码"><img class="cap" id="capimg" alt="点我刷新"></div>
-<button class="blue" onclick="sendSms()">发短信验证码</button>
-<input id="smscode" placeholder="短信验证码" inputmode="numeric">
-<button onclick="doLogin()">验证码登录</button>
-<button class="gray" onclick="testStatus()">测登录状态（查签到列表）</button>
-<div id="loginState"></div></div>
+<div class="card"><h2>第1步 账号（可多账号，验证码登录）</h2>
+<div class="row"><input id="newPhone" placeholder="手机号" inputmode="numeric">
+<button class="blue" onclick="addAccount()">添加账号</button></div>
+<div id="accList"></div></div>
 
 <div class="card"><h2>第2步 WxPusher 推送</h2>
 <input id="spt1" placeholder="SPT（微信1）"><input id="spt2" placeholder="SPT（微信2，可空）">
 <button class="blue" onclick="testPush()">测试推送</button></div>
 
-<div class="card"><h2>第3步 定时签到</h2>
+<div class="card"><h2>第3步 定时签到（全部账号）</h2>
 <label>签到时间</label><input id="signTime" type="time" step="1" value="00:00:00">
 <label>失败重试间隔（秒）</label><input id="retrySec" type="number" value="10">
 <div class="cd" id="countdown"></div>
 <button id="armBtn" onclick="arm()">武装定时签到</button>
 <button class="gray" onclick="disarm()">停止</button>
-<button class="blue" onclick="signNow()">立即签到一次</button>
-<p class="tip">武装后保持页面前台、别锁屏、关 VPN。签到成功或已签到停当天，次日到点自动再签（页面保持打开）。</p></div>
+<button class="blue" onclick="signNow()">立即签到一次（全部账号）</button>
+<p class="tip">武装后保持页面前台、别锁屏、关 VPN。每号签到成功或已签到停当天，次日到点自动再签（页面保持打开）。</p></div>
 
 <div class="card"><h2>日志</h2><div id="log"></div></div>
 
 <script>
 var API="https://v5.7jft.com", VERSION="5.5.3", APPCODE="7jyz_api", AESKEY="ljda_dj@.dv?sjdf";
-var apptoken=localStorage.getItem("qiji_apptoken")||"", userToken=localStorage.getItem("qiji_token")||"", catId="";
-var armed=false, timer=null, doneDay="";
+var apptoken=localStorage.getItem("qiji_apptoken")||"";
+var armed=false, timer=null;
+var accounts=[];
+try{accounts=JSON.parse(localStorage.getItem("qiji_accounts")||"[]")}catch(e){accounts=[]}
+if(!accounts.length){
+ var oldPhone=localStorage.getItem("qiji_phone")||"", oldToken=localStorage.getItem("qiji_token")||"";
+ if(oldPhone||oldToken)accounts=[{phone:oldPhone,token:oldToken,enabled:true,status:oldToken?"已存登录token":"未登录",doneDay:""}];
+}
+accounts.forEach(function(a){a._catId="";a._waitUntil=0;if(a.enabled===undefined)a.enabled=true;if(!a.status)a.status=a.token?"已存登录token":"未登录";});
 function $(id){return document.getElementById(id)}
 function log(m){var d=new Date(),p=function(n){return (n<10?"0":"")+n};
  $("log").textContent+="["+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())+"] "+m+"\n";
  $("log").scrollTop=1e9;}
-function mask(p){return p?p.slice(0,3)+"****"+p.slice(-4):""}
-function save(){localStorage.setItem("qiji_phone",$("phone").value);
+function mask(p){return p?p.slice(0,3)+"****"+p.slice(-4):"(无手机号)"}
+function save(){
+ localStorage.setItem("qiji_accounts",JSON.stringify(accounts.map(function(a){
+  return {phone:a.phone,token:a.token,enabled:a.enabled,status:a.status,doneDay:a.doneDay||""};})));
  localStorage.setItem("qiji_spt1",$("spt1").value);localStorage.setItem("qiji_spt2",$("spt2").value);
  localStorage.setItem("qiji_time",$("signTime").value);localStorage.setItem("qiji_retry",$("retrySec").value);}
-function load(){$("phone").value=localStorage.getItem("qiji_phone")||"";
+function load(){
  $("spt1").value=localStorage.getItem("qiji_spt1")||"";$("spt2").value=localStorage.getItem("qiji_spt2")||"";
  $("signTime").value=localStorage.getItem("qiji_time")||"00:00:00";
  $("retrySec").value=localStorage.getItem("qiji_retry")||"10";
- $("loginState").textContent=userToken?"已存登录token":"未登录";}
+ renderAccounts();}
+function renderAccounts(){
+ var box=$("accList");box.innerHTML="";
+ if(!accounts.length)box.innerHTML="<p>暂无账号，先添加手机号。</p>";
+ accounts.forEach(function(a,i){
+  var d=document.createElement("div");d.className="acc";
+  d.innerHTML='<div class="hd"><span>'+mask(a.phone)+'</span>'+
+   '<label style="font-weight:normal"><input type="checkbox" style="width:auto" '+(a.enabled?"checked":"")+
+   ' onchange="toggleAcc('+i+',this.checked)"> 启用</label></div>'+
+   '<div class="st" id="st'+i+'">'+(a.status||"")+'</div>'+
+   '<div class="row"><input id="imgcap'+i+'" placeholder="图形验证码">'+
+   '<img class="cap" id="capimg'+i+'" alt="点我刷新" onclick="refreshCap('+i+')"></div>'+
+   '<button class="blue" onclick="sendSms('+i+')">发短信验证码</button>'+
+   '<input id="smscode'+i+'" placeholder="短信验证码" inputmode="numeric">'+
+   '<button onclick="doLogin('+i+')">验证码登录</button>'+
+   '<div class="row"><button class="gray" onclick="testStatus('+i+')">测状态</button>'+
+   '<button class="gray" onclick="delAccount('+i+')">删除账号</button></div>';
+  box.appendChild(d);});
+ save();}
+function setStatus(i,s){accounts[i].status=s;var el=$("st"+i);if(el)el.textContent=s;save();}
+function addAccount(){
+ var p=$("newPhone").value.trim();
+ if(!p){log("先填手机号");return;}
+ if(accounts.some(function(a){return a.phone===p})){log(mask(p)+" 已在列表");return;}
+ accounts.push({phone:p,token:"",enabled:true,status:"未登录",doneDay:"",_catId:"",_waitUntil:0});
+ $("newPhone").value="";renderAccounts();
+ log("已添加账号 "+mask(p)+"，点图形验证码刷新后发短信");
+ refreshCap(accounts.length-1);}
+function delAccount(i){log("删除账号 "+mask(accounts[i].phone));accounts.splice(i,1);renderAccounts();}
+function toggleAcc(i,on){accounts[i].enabled=on;save();log(mask(accounts[i].phone)+(on?" 已启用":" 已停用"));}
 function initAwsc(){return new Promise(function(res){
  if(apptoken)return res(apptoken);
  if(typeof AWSC==="undefined"){log("AWSC指纹SDK未加载，签名可能失败");return res("");}
@@ -114,34 +142,34 @@ async function api(path,body,token){
  var j=await r.json();
  if(j&&typeof j.data==="string"&&j.data.length>20)j.data=decryptData(j.data);
  return j;}
-async function refreshCap(){
+async function refreshCap(i){
+ var a=accounts[i];if(!a)return;
  try{var j=await api("/api/sms/getCaptcha",{});
-  if(j.code==1){$("capimg").src=j.data.code;catId=j.data.id;log("图形验证码已刷新");}
-  else log("取图形验证码失败："+JSON.stringify(j).slice(0,200));
- }catch(e){log("取图形验证码异常："+e.message+"（Failed to fetch多为CORS被拦或网络问题）");}}
-$("capimg").onclick=refreshCap;
-async function sendSms(){save();
- if(!$("imgcap").value){log("先填图形验证码");return;}
- try{var j=await api("/api/sms/juhesend",{mobile:$("phone").value,event:"login",perfix:86,
-   captcha:$("imgcap").value,id:catId});
-  log("发验证码返回："+JSON.stringify(j).slice(0,300));
-  if(j.code!=1)refreshCap();
- }catch(e){log("发验证码异常："+e.message);}}
-async function doLogin(){save();
- try{var j=await api("/api/user/mobilelogin",{mobile:$("phone").value,captcha:$("smscode").value,
+  if(j.code==1){var img=$("capimg"+i);if(img)img.src=j.data.code;a._catId=j.data.id;
+   log(mask(a.phone)+" 图形验证码已刷新");}
+  else log(mask(a.phone)+" 取图形验证码失败："+JSON.stringify(j).slice(0,200));
+ }catch(e){log(mask(a.phone)+" 取图形验证码异常："+e.message+"（Failed to fetch多为CORS被拦或网络问题）");}}
+async function sendSms(i){save();var a=accounts[i];
+ if(!$("imgcap"+i).value){log(mask(a.phone)+" 先填图形验证码");return;}
+ try{var j=await api("/api/sms/juhesend",{mobile:a.phone,event:"login",perfix:86,
+   captcha:$("imgcap"+i).value,id:a._catId});
+  log(mask(a.phone)+" 发验证码返回："+JSON.stringify(j).slice(0,300));
+  if(j.code!=1)refreshCap(i);
+ }catch(e){log(mask(a.phone)+" 发验证码异常："+e.message);}}
+async function doLogin(i){save();var a=accounts[i];
+ try{var j=await api("/api/user/mobilelogin",{mobile:a.phone,captcha:$("smscode"+i).value,
    tjid:"",lid:"",event:"login",deviceid:"7jyz"});
-  log("登录返回："+JSON.stringify(j).slice(0,300));
-  if(j.code==1&&j.data&&j.data.token){userToken=j.data.token;
-   localStorage.setItem("qiji_token",userToken);
-   $("loginState").textContent="登录成功 "+mask($("phone").value);log("登录成功，token已存");}
- }catch(e){log("登录异常："+e.message);}}
-async function signList(){
- return await api("/api/user_sign/list",{},userToken);}
-async function testStatus(){
- if(!userToken){log("未登录，先验证码登录");return;}
- try{var j=await signList();log("签到列表："+JSON.stringify(j).slice(0,500));
-  if(j.code==1&&j.data)log("连续签到"+j.data.max_sign_count+"天，今天"+(j.data.is_can_sign?"可签":"已签或不可签")+" "+(j.data.tips||""));
- }catch(e){log("查状态异常："+e.message);}}
+  log(mask(a.phone)+" 登录返回："+JSON.stringify(j).slice(0,300));
+  if(j.code==1&&j.data&&j.data.token){a.token=j.data.token;
+   setStatus(i,"登录成功");log(mask(a.phone)+" 登录成功，token已存");}
+ }catch(e){log(mask(a.phone)+" 登录异常："+e.message);}}
+async function signList(a){return await api("/api/user_sign/list",{},a.token);}
+async function testStatus(i){var a=accounts[i];
+ if(!a.token){log(mask(a.phone)+" 未登录，先验证码登录");return;}
+ try{var j=await signList(a);log(mask(a.phone)+" 签到列表："+JSON.stringify(j).slice(0,500));
+  if(j.code==1&&j.data){var s="连续签到"+j.data.max_sign_count+"天，今天"+(j.data.is_can_sign?"可签":"已签或不可签");
+   setStatus(i,"登录成功，"+s);log(mask(a.phone)+" "+s+" "+(j.data.tips||""));}
+ }catch(e){log(mask(a.phone)+" 查状态异常："+e.message);}}
 function push(content){
  [ $("spt1").value,$("spt2").value ].forEach(function(spt){
   if(!spt)return;
@@ -149,62 +177,81 @@ function push(content){
    .then(function(r){return r.json()}).then(function(j){log("微信推送 code="+j.code)})
    .catch(function(e){log("微信推送失败："+e.message)});});}
 function testPush(){save();push("七级宇宙签到测试推送 "+new Date().toLocaleString());}
-async function signOnce(){
- var j=await api("/api/user_sign/sign",{},userToken);
- log("签到返回："+JSON.stringify(j).slice(0,300));
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)});}
+async function signOnce(a){
+ var j=await api("/api/user_sign/sign",{},a.token);
+ log(mask(a.phone)+" 签到返回："+JSON.stringify(j).slice(0,300));
  if(j.code==1)return "ok";
  var msg=(j.msg||"");
  if(/已签|重复|签到过/.test(msg))return "already";
- try{var l=await signList();
+ try{var l=await signList(a);
   if(l.code==1&&l.data&&!l.data.is_can_sign)return "already";
  }catch(e){}
  return "fail";}
-async function signNow(){
- if(!userToken){log("未登录");return;}
- try{var r=await signOnce();
-  if(r==="ok"){log("签到成功");push("七级宇宙签到成功 "+mask($("phone").value));}
-  else if(r==="already"){log("今天已签到");push("七级宇宙今天已签到 "+mask($("phone").value));}
-  else log("签到失败，看返回msg");
- }catch(e){log("签到异常："+e.message);}}
+async function signAccount(i,source){
+ var a=accounts[i],today=new Date().toDateString();
+ try{var r=await signOnce(a);
+  if(r==="ok"){a.doneDay=today;setStatus(i,"登录成功，今天已签到");
+   log(mask(a.phone)+" 签到成功");push("七级宇宙签到成功 "+mask(a.phone));return true;}
+  if(r==="already"){a.doneDay=today;setStatus(i,"登录成功，今天已签到");
+   log(mask(a.phone)+" 今天已签到");push("七级宇宙今天已签到 "+mask(a.phone));return true;}
+  log(mask(a.phone)+" 签到失败，看返回msg");
+  if(source==="timer")push("七级宇宙签到失败 "+mask(a.phone)+" 将重试");
+  return false;
+ }catch(e){log(mask(a.phone)+" 签到异常："+e.message);
+  if(source==="timer")push("七级宇宙签到异常 "+mask(a.phone)+" 将重试");
+  return false;}}
+function activeAccounts(){
+ return accounts.map(function(a,i){return i}).filter(function(i){
+  return accounts[i].enabled&&accounts[i].token;});}
+async function signNow(){save();
+ var idx=activeAccounts();
+ if(!idx.length){log("没有已登录启用的账号");return;}
+ log("立即签到：共"+idx.length+"个账号逐个签");
+ for(var k=0;k<idx.length;k++){
+  await signAccount(idx[k],"manual");
+  if(k<idx.length-1)await sleep(1000);}}
 function nextTarget(){
  var p=$("signTime").value.split(":"),now=new Date(),t=new Date(now);
  t.setHours(+p[0],+p[1],+(p[2]||0),0);
  if(t<=now)t.setDate(t.getDate()+1);
  return t;}
-function tick(){
+async function tick(){
  if(!armed)return;
  var now=new Date(),today=now.toDateString();
  var p=$("signTime").value.split(":");
  var target=new Date(now);target.setHours(+p[0],+p[1],+(p[2]||0),0);
- if(doneDay===today){
-   var nt=nextTarget();
-   $("countdown").textContent="今天已完成，下次签到 "+nt.toLocaleString();
+ var idx=activeAccounts();
+ var pending=idx.filter(function(i){return accounts[i].doneDay!==today;});
+ if(!idx.length){
+   $("countdown").textContent="没有已登录启用的账号";
+ }else if(!pending.length){
+   $("countdown").textContent="今天全部完成，下次签到 "+nextTarget().toLocaleString();
  }else if(now>=target){
-   $("countdown").textContent="签到中…";
-   if(!tick.busy){tick.busy=true;
-     signOnce().then(function(r){
-       tick.busy=false;
-       if(r==="ok"){doneDay=today;log("定时签到成功");push("七级宇宙签到成功 "+mask($("phone").value));}
-       else if(r==="already"){doneDay=today;log("今天已签到，停当天");push("七级宇宙今天已签到 "+mask($("phone").value));}
-       else{log("签到失败，"+$("retrySec").value+"秒后重试");
-         tick.waitUntil=Date.now()+ (+$("retrySec").value||10)*1000;}
-     }).catch(function(e){tick.busy=false;log("签到异常："+e.message);
-       tick.waitUntil=Date.now()+ (+$("retrySec").value||10)*1000;});
-   }
+   var due=pending.filter(function(i){return Date.now()>=(accounts[i]._waitUntil||0);});
+   if(due.length&&!tick.busy){tick.busy=true;
+     $("countdown").textContent="签到中…（剩"+pending.length+"个账号）";
+     for(var k=0;k<due.length;k++){
+       var ok=await signAccount(due[k],"timer");
+       if(!ok)accounts[due[k]]._waitUntil=Date.now()+(+$("retrySec").value||10)*1000;
+       if(k<due.length-1)await sleep(1000);}
+     tick.busy=false;
+   }else if(!tick.busy){
+     $("countdown").textContent="等待重试…（剩"+pending.length+"个账号）";}
  }else{
    var s=Math.floor((target-now)/1000);
-   $("countdown").textContent="距签到 "+Math.floor(s/3600)+"时"+Math.floor(s%3600/60)+"分"+(s%60)+"秒";
+   $("countdown").textContent="距签到 "+Math.floor(s/3600)+"时"+Math.floor(s%3600/60)+"分"+(s%60)+"秒（"+idx.length+"个账号）";
  }
- if(tick.waitUntil&&Date.now()<tick.waitUntil&&doneDay!==today)
-   $("countdown").textContent="等待重试…";
  timer=setTimeout(tick,1000);}
 function arm(){save();
- if(!userToken){log("未登录，先验证码登录再武装");return;}
- armed=true;doneDay="";tick.waitUntil=0;
+ if(!activeAccounts().length){log("没有已登录启用的账号，先逐个验证码登录再武装");return;}
+ armed=true;
+ accounts.forEach(function(a){a._waitUntil=0;});
  if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(function(){});
- log("已武装，每天 "+$("signTime").value+" 签到，保持前台别锁屏");
+ log("已武装，每天 "+$("signTime").value+" 全部账号逐个签到，保持前台别锁屏");
  clearTimeout(timer);tick();}
 function disarm(){armed=false;clearTimeout(timer);$("countdown").textContent="";log("已停止");}
-load();initAwsc();refreshCap();
-log("页面就绪。先发验证码登录，再填SPT测试推送，最后武装。");
+load();initAwsc();
+accounts.forEach(function(a,i){refreshCap(i);});
+log("页面就绪。添加账号逐个发验证码登录，再填SPT测试推送，最后武装。");
 </script></body></html>
