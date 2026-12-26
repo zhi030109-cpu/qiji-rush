@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>七级宇宙每日签到</title>
+<script src="https://g.alicdn.com/AWSC/AWSC/awsc.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/crypto-js@4.2.0/crypto-js.min.js"></script>
+<style>
+body{font-family:-apple-system,sans-serif;margin:0;padding:12px;background:#f5f5f5;color:#222}
+.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 10px}
+input{width:100%;box-sizing:border-box;padding:10px;margin:4px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
+button{width:100%;padding:12px;margin:6px 0;border:0;border-radius:8px;background:#e63946;color:#fff;font-size:16px}
+button.gray{background:#888}button.blue{background:#3c83f9}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#log{background:#111;color:#3f3;font-family:monospace;font-size:12px;padding:10px;border-radius:8px;height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.tip{color:#c00;font-size:13px}.cd{font-size:18px;font-weight:bold;text-align:center}
+img.cap{height:44px;border:1px solid #ccc;border-radius:8px}
+</style></head><body>
+<h1 style="font-size:20px">七级宇宙每日定时签到</h1>
+<p>活动：2026-12-26至12-30全民签到，连续5天31次抽奖机会，抽奖2027-01-01 0点至01-04 12点，奖品《喜气洋洋》不少于7603份。</p>
+
+<div class="card"><h2>第1步 账号（验证码登录）</h2>
+<input id="phone" placeholder="手机号" inputmode="numeric">
+<div class="row"><input id="imgcap" placeholder="图形验证码"><img class="cap" id="capimg" alt="点我刷新"></div>
+<button class="blue" onclick="sendSms()">发短信验证码</button>
+<input id="smscode" placeholder="短信验证码" inputmode="numeric">
+<button onclick="doLogin()">验证码登录</button>
+<button class="gray" onclick="testStatus()">测登录状态（查签到列表）</button>
+<div id="loginState"></div></div>
+
+<div class="card"><h2>第2步 WxPusher 推送</h2>
+<input id="spt1" placeholder="SPT（微信1）"><input id="spt2" placeholder="SPT（微信2，可空）">
+<button class="blue" onclick="testPush()">测试推送</button></div>
+
+<div class="card"><h2>第3步 定时签到</h2>
+<label>签到时间</label><input id="signTime" type="time" step="1" value="00:00:00">
+<label>失败重试间隔（秒）</label><input id="retrySec" type="number" value="10">
+<div class="cd" id="countdown"></div>
+<button id="armBtn" onclick="arm()">武装定时签到</button>
+<button class="gray" onclick="disarm()">停止</button>
+<button class="blue" onclick="signNow()">立即签到一次</button>
+<p class="tip">武装后保持页面前台、别锁屏、关 VPN。签到成功或已签到停当天，次日到点自动再签（页面保持打开）。</p></div>
+
+<div class="card"><h2>日志</h2><div id="log"></div></div>
+
+<script>
+var API="https://v5.7jft.com", VERSION="5.5.3", APPCODE="7jyz_api", AESKEY="ljda_dj@.dv?sjdf";
+var apptoken=localStorage.getItem("qiji_apptoken")||"", userToken=localStorage.getItem("qiji_token")||"", catId="";
+var armed=false, timer=null, doneDay="";
+function $(id){return document.getElementById(id)}
+function log(m){var d=new Date(),p=function(n){return (n<10?"0":"")+n};
+ $("log").textContent+="["+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())+"] "+m+"\n";
+ $("log").scrollTop=1e9;}
+function mask(p){return p?p.slice(0,3)+"****"+p.slice(-4):""}
+function save(){localStorage.setItem("qiji_phone",$("phone").value);
+ localStorage.setItem("qiji_spt1",$("spt1").value);localStorage.setItem("qiji_spt2",$("spt2").value);
+ localStorage.setItem("qiji_time",$("signTime").value);localStorage.setItem("qiji_retry",$("retrySec").value);}
+function load(){$("phone").value=localStorage.getItem("qiji_phone")||"";
+ $("spt1").value=localStorage.getItem("qiji_spt1")||"";$("spt2").value=localStorage.getItem("qiji_spt2")||"";
+ $("signTime").value=localStorage.getItem("qiji_time")||"00:00:00";
+ $("retrySec").value=localStorage.getItem("qiji_retry")||"10";
+ $("loginState").textContent=userToken?"已存登录token":"未登录";}
+function initAwsc(){return new Promise(function(res){
+ if(apptoken)return res(apptoken);
+ if(typeof AWSC==="undefined"){log("AWSC指纹SDK未加载，签名可能失败");return res("");}
+ try{AWSC.use("um",function(state,um){
+   if(state==="loaded")um.init({appName:"saf-aliyun-com"},function(s,r){
+     if(s==="success"){apptoken=r.tn;localStorage.setItem("qiji_apptoken",apptoken);log("设备指纹已拿到");}
+     else log("设备指纹失败："+s);
+     res(apptoken);});
+ });}catch(e){log("AWSC异常："+e.message);res("");}
+ setTimeout(function(){res(apptoken)},8000);});}
+function decryptData(d){
+ if(typeof d!=="string")return d;
+ try{var t=CryptoJS.AES.decrypt(d,CryptoJS.enc.Utf8.parse(AESKEY),
+   {mode:CryptoJS.mode.ECB,padding:CryptoJS.pad.Pkcs7}).toString(CryptoJS.enc.Utf8);
+  return JSON.parse(t);}catch(e){return d;}}
+async function api(path,body,token){
+ await initAwsc();
+ var t=Object.assign({},body||{});
+ t.versionNum=VERSION;t.source="h5";t.system_version="";
+ var tc=Math.floor(Date.now()/1000);
+ t.opcodes=apptoken;t.tcode=tc;
+ t.codeid=CryptoJS.MD5(apptoken+"&"+tc+"&"+APPCODE+"&"+tc+"&"+VERSION).toString();
+ var r=await fetch(API+path,{method:"POST",
+  headers:{"Content-Type":"application/json","token":token||""},
+  body:JSON.stringify(t)});
+ var j=await r.json();
+ if(j&&typeof j.data==="string"&&j.data.length>20)j.data=decryptData(j.data);
+ return j;}
+async function refreshCap(){
+ try{var j=await api("/api/sms/getCaptcha",{});
+  if(j.code==1){$("capimg").src=j.data.code;catId=j.data.id;log("图形验证码已刷新");}
+  else log("取图形验证码失败："+JSON.stringify(j).slice(0,200));
+ }catch(e){log("取图形验证码异常："+e.message+"（Failed to fetch多为CORS被拦或网络问题）");}}
+$("capimg").onclick=refreshCap;
+async function sendSms(){save();
+ if(!$("imgcap").value){log("先填图形验证码");return;}
+ try{var j=await api("/api/sms/juhesend",{mobile:$("phone").value,event:"login",perfix:86,
+   captcha:$("imgcap").value,id:catId});
+  log("发验证码返回："+JSON.stringify(j).slice(0,300));
+  if(j.code!=1)refreshCap();
+ }catch(e){log("发验证码异常："+e.message);}}
+async function doLogin(){save();
+ try{var j=await api("/api/user/mobilelogin",{mobile:$("phone").value,captcha:$("smscode").value,
+   tjid:"",lid:"",event:"login",deviceid:"7jyz"});
+  log("登录返回："+JSON.stringify(j).slice(0,300));
+  if(j.code==1&&j.data&&j.data.token){userToken=j.data.token;
+   localStorage.setItem("qiji_token",userToken);
+   $("loginState").textContent="登录成功 "+mask($("phone").value);log("登录成功，token已存");}
+ }catch(e){log("登录异常："+e.message);}}
+async function signList(){
+ return await api("/api/user_sign/list",{},userToken);}
+async function testStatus(){
+ if(!userToken){log("未登录，先验证码登录");return;}
+ try{var j=await signList();log("签到列表："+JSON.stringify(j).slice(0,500));
+  if(j.code==1&&j.data)log("连续签到"+j.data.max_sign_count+"天，今天"+(j.data.is_can_sign?"可签":"已签或不可签")+" "+(j.data.tips||""));
+ }catch(e){log("查状态异常："+e.message);}}
+function push(content){
+ [ $("spt1").value,$("spt2").value ].forEach(function(spt){
+  if(!spt)return;
+  fetch("https://wxpusher.zjiecode.com/api/send/message/"+spt+"/"+encodeURIComponent(content.replace(/\//g,"")))
+   .then(function(r){return r.json()}).then(function(j){log("微信推送 code="+j.code)})
+   .catch(function(e){log("微信推送失败："+e.message)});});}
+function testPush(){save();push("七级宇宙签到测试推送 "+new Date().toLocaleString());}
+async function signOnce(){
+ var j=await api("/api/user_sign/sign",{},userToken);
+ log("签到返回："+JSON.stringify(j).slice(0,300));
+ if(j.code==1)return "ok";
+ var msg=(j.msg||"");
+ if(/已签|重复|签到过/.test(msg))return "already";
+ try{var l=await signList();
+  if(l.code==1&&l.data&&!l.data.is_can_sign)return "already";
+ }catch(e){}
+ return "fail";}
+async function signNow(){
+ if(!userToken){log("未登录");return;}
+ try{var r=await signOnce();
+  if(r==="ok"){log("签到成功");push("七级宇宙签到成功 "+mask($("phone").value));}
+  else if(r==="already"){log("今天已签到");push("七级宇宙今天已签到 "+mask($("phone").value));}
+  else log("签到失败，看返回msg");
+ }catch(e){log("签到异常："+e.message);}}
+function nextTarget(){
+ var p=$("signTime").value.split(":"),now=new Date(),t=new Date(now);
+ t.setHours(+p[0],+p[1],+(p[2]||0),0);
+ if(t<=now)t.setDate(t.getDate()+1);
+ return t;}
+function tick(){
+ if(!armed)return;
+ var now=new Date(),today=now.toDateString();
+ var p=$("signTime").value.split(":");
+ var target=new Date(now);target.setHours(+p[0],+p[1],+(p[2]||0),0);
+ if(doneDay===today){
+   var nt=nextTarget();
+   $("countdown").textContent="今天已完成，下次签到 "+nt.toLocaleString();
+ }else if(now>=target){
+   $("countdown").textContent="签到中…";
+   if(!tick.busy){tick.busy=true;
+     signOnce().then(function(r){
+       tick.busy=false;
+       if(r==="ok"){doneDay=today;log("定时签到成功");push("七级宇宙签到成功 "+mask($("phone").value));}
+       else if(r==="already"){doneDay=today;log("今天已签到，停当天");push("七级宇宙今天已签到 "+mask($("phone").value));}
+       else{log("签到失败，"+$("retrySec").value+"秒后重试");
+         tick.waitUntil=Date.now()+ (+$("retrySec").value||10)*1000;}
+     }).catch(function(e){tick.busy=false;log("签到异常："+e.message);
+       tick.waitUntil=Date.now()+ (+$("retrySec").value||10)*1000;});
+   }
+ }else{
+   var s=Math.floor((target-now)/1000);
+   $("countdown").textContent="距签到 "+Math.floor(s/3600)+"时"+Math.floor(s%3600/60)+"分"+(s%60)+"秒";
+ }
+ if(tick.waitUntil&&Date.now()<tick.waitUntil&&doneDay!==today)
+   $("countdown").textContent="等待重试…";
+ timer=setTimeout(tick,1000);}
+function arm(){save();
+ if(!userToken){log("未登录，先验证码登录再武装");return;}
+ armed=true;doneDay="";tick.waitUntil=0;
+ if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(function(){});
+ log("已武装，每天 "+$("signTime").value+" 签到，保持前台别锁屏");
+ clearTimeout(timer);tick();}
+function disarm(){armed=false;clearTimeout(timer);$("countdown").textContent="";log("已停止");}
+load();initAwsc();refreshCap();
+log("页面就绪。先发验证码登录，再填SPT测试推送，最后武装。");
+</script></body></html>
