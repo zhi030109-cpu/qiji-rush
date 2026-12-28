@@ -72,7 +72,7 @@ img.cap{height:46px;border:1px solid #d5dbe8;border-radius:10px;object-fit:conta
 <p class="tip">添加后逐个填图形验证码、发短信、验证码登录。</p></section>
 
 <section><h2>第2步 WxPusher 推送</h2>
-<input id="spt1" placeholder="SPT（微信1）"><input id="spt2" placeholder="SPT（微信2，可空）"><input id="wxAppToken" placeholder="WxPusher appToken（标准推送）" value="AT_CHiMqJK6fe3zrKLOMAmXDwPjCiTZqcak"><input id="wxUid" placeholder="WxPusher UID" value="UID_w7V3mEYQT5BBZYJSR18ZxweiWnPm">
+<input id="spt1" placeholder="SPT（微信1）"><input id="spt2" placeholder="SPT（微信2，可空）"><input id="wxAppToken" placeholder="WxPusher appToken（标准推送）" value=""><input id="wxUid" placeholder="WxPusher UID" value="">
 <button class="ghost" onclick="testPush()">测试推送</button></section>
 
 <section><h2>第3步 定时签到（全部账号）</h2>
@@ -280,7 +280,7 @@ log("页面就绪。添加账号逐个发验证码登录，再填SPT测试推送
 </script>
 <script>
 (function(){
-var AT="AT_CHiMqJK6fe3zrKLOMAmXDwPjCiTZqcak",UID="UID_w7V3mEYQT5BBZYJSR18ZxweiWnPm";
+var AT="",UID="";
 function g(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 window.wxCardHtml=function(t,url){
