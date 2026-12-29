@@ -198,7 +198,7 @@ async function testStatus(i){var a=accounts[i];
    setStatus(i,"登录成功，"+s);log(mask(a.phone)+" "+s+" "+(j.data.tips||""));}
  }catch(e){log(mask(a.phone)+" 查状态异常："+e.message);}}
 function wxCard(t,url){return wxCardHtml(t,url);}
-function push(content){wxStdPush(String(content).split("\n")[0],wxCard(content,""),"");}
+function push(content){wxDualPush(String(content).split("\n")[0],content,"");}
 function testPush(){save();push("七级宇宙签到测试推送 "+new Date().toLocaleString());}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)});}
 async function signOnce(a){
@@ -311,12 +311,28 @@ window.wxStdPush=async function(title,html,url){
  init();
  var a=g("wxAppToken"),u=g("wxUid");
  var appToken=a?a.value.trim():"",uid=u?u.value.trim():"";try{if(appToken)localStorage.setItem("wx_appToken",appToken);if(uid)localStorage.setItem("wx_uid",uid);}catch(e){}
- if(!appToken||!uid){if(typeof log==="function")log("未填appToken/UID，跳过微信推送");return;}
+ if(!appToken||!uid){if(typeof log==="function")log("未填appToken/UID，跳过卡片推送");return;}
  try{
   var r=await fetch("https://wxpusher.zjiecode.com/api/send/message",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({appToken:appToken,content:html,summary:String(title).slice(0,100),contentType:2,uids:[uid],url:url||""})});
   var j=await r.json().catch(function(){return{};});
   if(typeof log==="function")log("微信标准推送 code="+(j.code!==undefined?j.code:r.status)+(j.msg?" "+j.msg:""));
  }catch(e){if(typeof log==="function")log("微信推送失败："+e.message);}
+};
+window.wxSptPush=async function(text,url){
+ var spts=["spt1","spt2"].map(function(id){var e=g(id);return e?e.value.trim():"";}).filter(Boolean);
+ if(!spts.length){if(typeof log==="function")log("未填SPT，跳过纯文本推送");return false;}
+ var clean=String(text).replace(/\//g,"");
+ for(var i=0;i<spts.length;i++){
+  try{
+   var u="https://wxpusher.zjiecode.com/api/send/message/"+spts[i]+"/"+encodeURIComponent(clean)+(url?"?url="+encodeURIComponent(url):"");
+   var r=await fetch(u);var j=await r.json().catch(function(){return{};});
+   if(typeof log==="function")log("微信SPT纯文本推送"+(i+1)+" code="+(j.code!==undefined?j.code:r.status)+(j.msg?" "+j.msg:""));
+  }catch(e){if(typeof log==="function")log("微信SPT纯文本推送"+(i+1)+"失败："+e.message);}
+ }
+ return true;
+};
+window.wxDualPush=async function(title,text,url){
+ await Promise.all([window.wxStdPush(title,window.wxCardHtml(text,url),url),window.wxSptPush(text,url)]);
 };
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
